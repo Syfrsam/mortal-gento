@@ -43,12 +43,21 @@ const TITLE=new Image(),VSA=new Image(),LOGO=new Image();TITLE.src="data:image/w
 let cut=null;const CUTLEN=230;
 // video opsional: taruh ulti-kaizan.mp4 / ulti-shura.mp4 di sebelah index.html
 const vids=['ulti-kaizan.mp4','ulti-shura.mp4'].map(src=>{const v=document.createElement('video');v.preload='auto';v.playsInline=true;v.className='ulti';
- v.onloadedmetadata=()=>v.ok=true;v.onerror=()=>v.ok=false;v.onended=v.onclick=()=>endCut();v.src=src;document.body.appendChild(v);return v});
+ v.onloadedmetadata=()=>v.ok=true;v.onerror=()=>v.ok=false;v.onended=v.onclick=()=>endCut();document.body.appendChild(v);v.setAttribute('playsinline','');
+ fetch(src).then(r=>r.ok?r.blob():Promise.reject()).then(b=>v.src=URL.createObjectURL(b)).catch(()=>v.src=src);return v});
+// 2) HP: izinkan video diputar lewat sentuhan pertama
+let unlocked=false;
+function unlock(){if(unlocked||!vids.every(v=>v.ok))return;unlocked=true;
+ vids.forEach(v=>{v.muted=true;const pr=v.play();if(pr)pr.then(()=>{if(!cut||cut.v!==v){v.pause();v.currentTime=0}}).catch(()=>unlocked=false)})}
+['touchend','click','keydown'].forEach(n=>addEventListener(n,unlock));
 function endCut(){vids.forEach(v=>{v.pause();v.style.display='none'});cut=null;flash=.7;if(out)out.gain.value=muted?0:.8}
-function startCut(A){const i=A===P?0:1,v=vids[i];cut={i,t:0};
+function startCut(A){const i=A===P?0:1,v=vids[i];cut={i,t:0,stall:0};
  if(v.ok){cut.v=v;v.currentTime=0;v.muted=muted;v.style.display='block';if(out)out.gain.value=0;
   v.play().catch(()=>{v.muted=true;return v.play()}).catch(()=>{v.style.display='none';if(cut)cut.v=null;if(out)out.gain.value=muted?0:.8})}}
-function cutStep(){if(cut.v)return;const t=++cut.t;
+function cutStep(){if(cut.v){const v=cut.v;
+  if(v.currentTime!==cut.last){cut.last=v.currentTime;cut.stall=0}
+  else if(++cut.stall>90){v.pause();v.style.display='none';cut.v=null;if(out)out.gain.value=muted?0:.8}
+  return}const t=++cut.t;
  if(t===2)sfx('charge');if(t===70)sfx('whoosh');if(t===132){sfx('boom');sfx('punch')}if(t===178){sfx('kick');sfx(cut.i?'zap':'fire')}if(t===190)sfx('gong');
  if(t>=CUTLEN)endCut()}
 const[sil,sx2]=mk(700,600);
